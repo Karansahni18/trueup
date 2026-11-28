@@ -31,7 +31,7 @@ public class BankStatementParser {
                 .setHeader()
                 .setSkipHeaderRecord(true)
                 .setTrim(true)
-                .build();
+                .get();
 
         List<ParsedRow> rows = new ArrayList<>();
         List<String> problems = new ArrayList<>();
