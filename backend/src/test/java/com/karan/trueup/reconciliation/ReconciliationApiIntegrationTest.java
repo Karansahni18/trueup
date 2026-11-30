@@ -167,4 +167,47 @@ class ReconciliationApiIntegrationTest {
         assertThat(request("POST", "/api/reconciliation/run", null, null).statusCode()).isEqualTo(401);
         assertThat(request("GET", "/api/reconciliation/matches", null, null).statusCode()).isEqualTo(401);
     }
+
+    
+    @Test
+    void afterARun_theUnmatchedBankLinesAreListedWithAnExplanation() throws Exception {
+        Business a = newBusiness();
+        postStripePayout(a.tenantId());
+        uploadStatement(a);
+        request("POST", "/api/reconciliation/run", a.token(), null);
+
+        HttpResponse<String> response = request("GET", "/api/reconciliation/exceptions", a.token(), null);
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.body())
+                .contains("\"currency\":\"USD\"")
+                .contains("\"description\":\"OFFICE SUPPLIES, INC\"")
+                .contains("\"description\":\"BANK FEE\"")
+                .contains("\"reason\":\"NO_CANDIDATE\"")
+                .contains("has not been recorded yet")
+                .contains("\"ledgerLines\":[]")
+                .doesNotContain("STRIPE TRANSFER");
+    }
+
+    @Test
+    void linesThatWouldMatchOnTheNextRun_areNotListedAsExceptions() throws Exception {
+        Business a = newBusiness();
+        postStripePayout(a.tenantId());
+        uploadStatement(a);
+
+        String body = request("GET", "/api/reconciliation/exceptions", a.token(), null).body();
+
+        assertThat(body).contains("BANK FEE").doesNotContain("STRIPE TRANSFER").contains("\"ledgerLines\":[]");
+    }
+
+    @Test
+    void anotherBusinessHasNoExceptions() throws Exception {
+        Business a = newBusiness();
+        Business b = newBusiness();
+        postStripePayout(a.tenantId());
+        uploadStatement(a);
+
+        assertThat(request("GET", "/api/reconciliation/exceptions", b.token(), null).body())
+                .isEqualTo("{\"currency\":\"USD\",\"bankTransactions\":[],\"ledgerLines\":[]}");
+    }
 }

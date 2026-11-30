@@ -5,6 +5,7 @@ import com.karan.trueup.reconciliation.ReconciliationMatcher.LedgerItem;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Repository;
+import java.util.Optional;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -91,5 +92,14 @@ public class ReconciliationQueries {
                     (String) c[8], ((Number) c[9]).intValue()));
         }
         return matches;
+    }
+
+    /** The currency of the business's Bank account (code 1000), if it has one. */
+    public Optional<String> bankCurrency(UUID tenantId) {
+        List<?> rows = entityManager.createNativeQuery(
+                        "SELECT currency FROM accounts WHERE tenant_id = :tenantId AND code = '1000'")
+                .setParameter("tenantId", tenantId)
+                .getResultList();
+        return rows.isEmpty() ? Optional.empty() : Optional.of((String) rows.get(0));
     }
 }

@@ -56,6 +56,10 @@ public class ReconciliationMatcher {
 
     private final int toleranceDays;
 
+    public int toleranceDays() {
+        return toleranceDays;
+    }
+
     public ReconciliationMatcher() {
         this(DEFAULT_TOLERANCE_DAYS);
     }

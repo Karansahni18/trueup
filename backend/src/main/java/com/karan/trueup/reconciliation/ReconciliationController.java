@@ -28,4 +28,9 @@ public class ReconciliationController {
     public List<ReconciliationMatchResponse> matches(@AuthenticationPrincipal AuthenticatedUser user) {
         return service.matches(user.tenantId());
     }
+
+    @GetMapping("/exceptions")
+    public ReconciliationExceptionsResponse exceptions(@AuthenticationPrincipal AuthenticatedUser user) {
+        return service.exceptions(user.tenantId());
+    }
 }
