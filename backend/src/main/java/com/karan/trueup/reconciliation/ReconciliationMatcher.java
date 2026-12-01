@@ -33,7 +33,9 @@ public class ReconciliationMatcher {
 
     public enum MatchRule {
         REFERENCE,
-        AMOUNT_AND_DATE
+        AMOUNT_AND_DATE,
+        /** A person recorded the bank line themselves, so the app did not have to guess. */
+        MANUAL
     }
 
     public record Match(UUID bankId, UUID ledgerId, MatchRule rule, int confidence) {

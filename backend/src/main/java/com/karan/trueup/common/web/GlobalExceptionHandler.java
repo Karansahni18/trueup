@@ -8,6 +8,8 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import com.karan.trueup.banking.InvalidStatementException;
+import com.karan.trueup.common.exception.BadRequestException;
+import com.karan.trueup.common.exception.NotFoundException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -46,6 +48,20 @@ public class GlobalExceptionHandler {
                 HttpStatus.BAD_REQUEST, "The bank statement could not be imported.");
         problem.setTitle("Invalid bank statement");
         problem.setProperty("problems", ex.getProblems());
+        return problem;
+    }
+
+    @ExceptionHandler(NotFoundException.class)
+    public ProblemDetail handleNotFound(NotFoundException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+        problem.setTitle("Not Found");
+        return problem;
+    }
+
+    @ExceptionHandler(BadRequestException.class)
+    public ProblemDetail handleBadRequest(BadRequestException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+        problem.setTitle("Bad Request");
         return problem;
     }
 }

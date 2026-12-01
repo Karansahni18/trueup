@@ -24,6 +24,8 @@ import java.net.http.HttpResponse;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -209,5 +211,110 @@ class ReconciliationApiIntegrationTest {
 
         assertThat(request("GET", "/api/reconciliation/exceptions", b.token(), null).body())
                 .isEqualTo("{\"currency\":\"USD\",\"bankTransactions\":[],\"ledgerLines\":[]}");
+    }
+
+    
+    private HttpResponse<String> postJson(String path, String token, String json) throws Exception {
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(json));
+        if (token != null) {
+            builder.header("Authorization", "Bearer " + token);
+        }
+        return client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    /** Finds the id of an unmatched bank line by its description (the JSON lists id, date, description in that order). */
+    private String exceptionIdOf(Business business, String description) throws Exception {
+        String body = request("GET", "/api/reconciliation/exceptions", business.token(), null).body();
+        Matcher found = Pattern.compile("\"id\":\"([0-9a-f-]{36})\",\"date\":\"[^\"]*\",\"description\":\""
+                + Pattern.quote(description) + "\"").matcher(body);
+        assertThat(found.find()).as("exception line " + description).isTrue();
+        return found.group(1);
+    }
+
+    private static String recordPath(String bankTransactionId) {
+        return "/api/reconciliation/exceptions/bank/" + bankTransactionId + "/record";
+    }
+
+    @Test
+    void recordingABankLine_postsTheEntry_matchesIt_andRemovesItFromTheExceptions() throws Exception {
+        Business a = newBusiness();
+        postStripePayout(a.tenantId());
+        uploadStatement(a);
+        String feeId = exceptionIdOf(a, "BANK FEE");
+
+        HttpResponse<String> recorded = postJson(recordPath(feeId), a.token(),
+                "{\"accountCode\":\"5000\",\"description\":\"Monthly bank fee\"}");
+
+        assertThat(recorded.statusCode()).isEqualTo(201);
+        assertThat(recorded.body()).contains("\"journalEntryId\"").contains("\"matchId\"")
+                .contains("\"accountCode\":\"5000\"");
+
+        String exceptions = request("GET", "/api/reconciliation/exceptions", a.token(), null).body();
+        assertThat(exceptions).doesNotContain("BANK FEE").contains("OFFICE SUPPLIES, INC");
+
+        String matches = request("GET", "/api/reconciliation/matches", a.token(), null).body();
+        assertThat(matches).contains("\"bankDescription\":\"BANK FEE\"")
+                .contains("\"ledgerDescription\":\"Monthly bank fee\"")
+                .contains("\"rule\":\"MANUAL\"");
+    }
+
+    @Test
+    void recordingTheSameBankLineTwice_isRefusedTheSecondTime() throws Exception {
+        Business a = newBusiness();
+        postStripePayout(a.tenantId());
+        uploadStatement(a);
+        String feeId = exceptionIdOf(a, "BANK FEE");
+        String body = "{\"accountCode\":\"5000\"}";
+
+        assertThat(postJson(recordPath(feeId), a.token(), body).statusCode()).isEqualTo(201);
+
+        HttpResponse<String> second = postJson(recordPath(feeId), a.token(), body);
+        assertThat(second.statusCode()).isEqualTo(409);
+        assertThat(second.body()).contains("already matched");
+    }
+
+    @Test
+    void anotherBusinessCannotRecordMyBankLine() throws Exception {
+        Business a = newBusiness();
+        Business b = newBusiness();
+        postStripePayout(a.tenantId());
+        uploadStatement(a);
+        String feeId = exceptionIdOf(a, "BANK FEE");
+
+        assertThat(postJson(recordPath(feeId), b.token(), "{\"accountCode\":\"5000\"}").statusCode())
+                .isEqualTo(404);
+        assertThat(request("GET", "/api/reconciliation/exceptions", a.token(), null).body())
+                .contains("BANK FEE");
+    }
+
+    @Test
+    void anAccountCodeThatDoesNotExist_isRefusedWithAClearMessage() throws Exception {
+        Business a = newBusiness();
+        postStripePayout(a.tenantId());
+        uploadStatement(a);
+        String feeId = exceptionIdOf(a, "BANK FEE");
+
+        HttpResponse<String> response = postJson(recordPath(feeId), a.token(), "{\"accountCode\":\"9999\"}");
+
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(response.body()).contains("no account with code 9999");
+    }
+
+    @Test
+    void aBlankAccountCode_isRefused() throws Exception {
+        Business a = newBusiness();
+        postStripePayout(a.tenantId());
+        uploadStatement(a);
+        String feeId = exceptionIdOf(a, "BANK FEE");
+
+        assertThat(postJson(recordPath(feeId), a.token(), "{\"accountCode\":\"\"}").statusCode()).isEqualTo(400);
+    }
+
+    @Test
+    void recordingWithoutALogin_isRefused() throws Exception {
+        assertThat(postJson(recordPath(UUID.randomUUID().toString()), null, "{\"accountCode\":\"5000\"}").statusCode())
+                .isEqualTo(401);
     }
 }
