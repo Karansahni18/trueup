@@ -14,4 +14,6 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
     List<Account> findAllByTenantIdAndIdIn(UUID tenantId, Collection<UUID> ids);
 
     Optional<Account> findByTenantIdAndCode(UUID tenantId, String code);
+
+    List<Account> findAllByTenantIdOrderByCode(UUID tenantId);
 }
