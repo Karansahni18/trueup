@@ -12,6 +12,11 @@ import com.karan.trueup.common.exception.BadRequestException;
 import com.karan.trueup.common.exception.NotFoundException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 
+import com.karan.trueup.auth.support.TooManyRequestsException;
+import com.karan.trueup.common.exception.ForbiddenException;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseEntity;
+
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -72,5 +77,25 @@ public class GlobalExceptionHandler {
                 HttpStatus.BAD_REQUEST, "The request body is missing or is not valid JSON.");
         problem.setTitle("Bad Request");
         return problem;
+    }
+
+    @ExceptionHandler(ForbiddenException.class)
+    public ProblemDetail handleForbidden(ForbiddenException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, ex.getMessage());
+        problem.setTitle("Forbidden");
+        if (ex.getCode() != null) {
+            problem.setProperty("code", ex.getCode());
+        }
+        return problem;
+    }
+
+    @ExceptionHandler(TooManyRequestsException.class)
+    public ResponseEntity<ProblemDetail> handleTooManyRequests(TooManyRequestsException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage());
+        problem.setTitle("Too Many Requests");
+        problem.setProperty("retryAfterSeconds", ex.getRetryAfterSeconds());
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfterSeconds()))
+                .body(problem);
     }
 }
