@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { ApiError, api } from './api'
 import { formatMoney } from './money'
@@ -37,28 +37,42 @@ export default function Dashboard() {
   const [message, setMessage] = useState<Message | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const loadMatches = useCallback(async () => {
+  async function loadMatches() {
     try {
       setMatches(await api<Match[]>('/api/reconciliation/matches'))
     } catch (err) {
       setMessage(toMessage(err))
     }
-  }, [])
+  }
 
-  // When the page opens: find the business currency (from the Bank account) and load the matches.
+  // When the page opens: find the business currency and load the matches.
   useEffect(() => {
+    let cancelled = false
     api<Account[]>('/api/accounts')
       .then((accounts) => {
         const bank = accounts.find((account) => account.code === '1000')
-        if (bank) {
+        if (bank && !cancelled) {
           setCurrency(bank.currency)
         }
       })
       .catch(() => {
         // keep the default currency
       })
-    loadMatches()
-  }, [loadMatches])
+    api<Match[]>('/api/reconciliation/matches')
+      .then((list) => {
+        if (!cancelled) {
+          setMatches(list)
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setMessage(toMessage(err))
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   async function handleFile(event: ChangeEvent<HTMLInputElement>) {
     const input = event.target
