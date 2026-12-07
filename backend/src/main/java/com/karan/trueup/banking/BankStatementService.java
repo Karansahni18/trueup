@@ -3,6 +3,8 @@ package com.karan.trueup.banking;
 import com.karan.trueup.common.exception.ConflictException;
 import com.karan.trueup.ledger.Account;
 import com.karan.trueup.ledger.AccountRepository;
+import com.karan.trueup.tenant.Tenant;
+import com.karan.trueup.tenant.TenantRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,11 +29,14 @@ public class BankStatementService {
     private final BankStatementImportRepository importRepository;
     private final BankTransactionRepository transactionRepository;
     private final BankStatementParser parser;
+    private final TenantRepository tenantRepository;
 
     public BankStatementService(AccountRepository accountRepository,
                                 BankStatementImportRepository importRepository,
                                 BankTransactionRepository transactionRepository,
-                                BankStatementParser parser) {
+                                BankStatementParser parser,
+                                TenantRepository tenantRepository) {
+        this.tenantRepository = tenantRepository;
         this.accountRepository = accountRepository;
         this.importRepository = importRepository;
         this.transactionRepository = transactionRepository;
@@ -58,7 +63,10 @@ public class BankStatementService {
             throw new ConflictException(ALREADY_IMPORTED);
         }
 
-        ParsedStatement statement = parser.parse(decode(fileBytes), currency);
+        // The business's country decides how its bank writes dates: 03/04 is 3 April in India, 4 March in the US.
+        BankStatementParser.Style style = BankStatementParser.Style.forCountry(
+                tenantRepository.findById(tenantId).map(Tenant::getCountry).orElse(null));
+        ParsedStatement statement = parser.parse(decode(fileBytes), currency, style);
 
         BankStatementImport saved;
         try {

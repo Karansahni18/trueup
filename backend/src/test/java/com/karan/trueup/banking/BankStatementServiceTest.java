@@ -46,6 +46,9 @@ class BankStatementServiceTest {
     @Mock
     BankTransactionRepository transactionRepository;
 
+    @Mock
+    com.karan.trueup.tenant.TenantRepository tenantRepository;
+
     @Captor
     ArgumentCaptor<List<BankTransaction>> transactionsCaptor;
 
@@ -60,7 +63,8 @@ class BankStatementServiceTest {
     @BeforeEach
     void setUp() {
         service = new BankStatementService(
-                accountRepository, importRepository, transactionRepository, new BankStatementParser());
+                accountRepository, importRepository, transactionRepository, new BankStatementParser(),
+                tenantRepository);
     }
 
     private static byte[] bytes(String text) {
