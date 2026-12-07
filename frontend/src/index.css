@@ -35,3 +35,19 @@ input {
 }
 .spacer { flex: 1; }
 main { padding: 24px; }
+
+h2 { font-size: 18px; margin: 0 0 8px; }
+.panel {
+  background: #fff; border: 1px solid #e4e7eb; border-radius: 10px;
+  padding: 18px 20px; margin-bottom: 16px;
+}
+.panel .muted { margin-bottom: 10px; }
+button.inline { width: auto; }
+.notice { color: #05603a; background: #ecfdf3; padding: 10px 12px; border-radius: 6px; margin: 0 0 16px; }
+.notice p, .error p { margin: 0; }
+.error ul { margin: 6px 0 0; padding-left: 20px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #eef0f3; }
+th { color: #66717d; font-weight: 600; }
+td.number, th.number { text-align: right; white-space: nowrap; }
+td.negative { color: #b42318; }

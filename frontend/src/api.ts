@@ -14,10 +14,12 @@ export function setToken(token: string | null): void {
 
 export class ApiError extends Error {
   readonly status: number
+  readonly problems: string[]
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, problems: string[] = []) {
     super(message)
     this.status = status
+    this.problems = problems
   }
 }
 
@@ -39,15 +41,19 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   }
   if (!response.ok) {
     let message = `Request failed (${response.status})`
+    let problems: string[] = []
     try {
       const problem = await response.json()
       if (problem && typeof problem.detail === 'string') {
         message = problem.detail
       }
+      if (problem && Array.isArray(problem.problems)) {
+        problems = problem.problems.map(String)
+      }
     } catch {
       // the error had no JSON body; keep the simple message
     }
-    throw new ApiError(response.status, message)
+    throw new ApiError(response.status, message, problems)
   }
   if (response.status === 204) {
     return undefined as T

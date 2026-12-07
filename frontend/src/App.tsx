@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, getToken, setToken } from './api'
 import LoginPage from './LoginPage'
+import Dashboard from './Dashboard'
 
 type Me = { userId: string; tenantId: string; role: string }
 
@@ -45,8 +46,7 @@ export default function App() {
         <button onClick={logOut}>Log out</button>
       </header>
       <main>
-        <h1>Dashboard</h1>
-        <p>You're signed in. The reconciliation screens come next.</p>
+        <Dashboard />
       </main>
     </div>
   )
