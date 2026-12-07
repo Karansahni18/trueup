@@ -13,5 +13,35 @@ services:
       AI_ENABLED: ${AI_ENABLED:-false}
       AI_API_KEY: ${AI_API_KEY:-}
       AI_MODEL: ${AI_MODEL:-gemini-3.1-flash-lite}
+      # The address people open in their browser. Use https://... in production.
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3000}
+      DEFAULT_COUNTRY: ${DEFAULT_COUNTRY:-IN}
+      AUTH_DEV_ECHO_CODES: ${AUTH_DEV_ECHO_CODES:-false}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      SMS_PROVIDER: ${SMS_PROVIDER:-log}
+      MSG91_AUTH_KEY: ${MSG91_AUTH_KEY:-}
+      MSG91_TEMPLATE_ID: ${MSG91_TEMPLATE_ID:-}
+      MSG91_CODE_VARIABLE: ${MSG91_CODE_VARIABLE:-otp}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_FROM: ${TWILIO_FROM:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      # The web container below is the only thing in front of the app, so its
+      # X-Forwarded-For can be trusted for per-address rate limits.
+      FORWARD_HEADERS_STRATEGY: native
     ports:
       - "127.0.0.1:8080:8080"
+
+  web:
+    build:
+      context: ./frontend
+    container_name: trueup-web
+    depends_on:
+      - app
+    ports:
+      - "127.0.0.1:3000:8080"
