@@ -11,7 +11,7 @@ class AiConfigTest {
     private final JsonMapper mapper = JsonMapper.builder().build();
 
     private AiProvider build(boolean enabled, String apiKey) {
-        return config.aiProvider(enabled, apiKey, "https://example.test/v1/", "some-model", "low", 20, mapper);
+        return config.aiProvider(enabled, apiKey, "https://example.test/v1/", "some-model", "", "low", 20, mapper);
     }
 
     @Test

@@ -15,13 +15,14 @@ public class AiConfig {
                           @Value("${trueup.ai.api-key:}") String apiKey,
                           @Value("${trueup.ai.base-url:}") String baseUrl,
                           @Value("${trueup.ai.model:}") String model,
+                          @Value("${trueup.ai.fallback-model:}") String fallbackModel,
                           @Value("${trueup.ai.reasoning-effort:}") String reasoningEffort,
                           @Value("${trueup.ai.timeout-seconds:20}") int timeoutSeconds,
                           JsonMapper jsonMapper) {
         if (!enabled || apiKey.isBlank() || baseUrl.isBlank() || model.isBlank()) {
             return new DisabledAiProvider();
         }
-        return new OpenAiCompatibleProvider(baseUrl, apiKey, model, reasoningEffort,
+        return new OpenAiCompatibleProvider(baseUrl, apiKey, model, fallbackModel, reasoningEffort,
                 Duration.ofSeconds(timeoutSeconds), jsonMapper);
     }
 }

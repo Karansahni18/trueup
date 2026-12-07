@@ -12,7 +12,8 @@ A business gets paid, and the money lands in its bank days later, minus fees. Ba
 - **A web app**: landing page with a live matching demo, sign-in, onboarding, a dashboard, reconcile, matches, bank lines, accounts and settings. Light and dark themes, works on phones, `Ctrl K` command palette.
 - **Sign in without a password**: a one-time code by SMS or email, or Google. A password is optional and can be added later.
 - **India first**: rupees with lakh/crore grouping, `+91` by default, GSTIN checked with its checksum, and bank statement exports read the way Indian banks produce them. 35 other countries are supported, each in its own currency.
-- **The original engine**: double-entry ledger, Stripe webhook ingestion, two-pass matcher, plain-English exceptions, optional AI suggestions.
+- **AI that earns its place**: account suggestions that learn from your own past decisions, a proposed new account when none fits, suggestions for every open line in one click, and a written 30-day briefing whose every number is checked against your books.
+- **The original engine**: double-entry ledger, Stripe webhook ingestion, two-pass matcher, plain-English exceptions.
 
 ## Architecture
 ```mermaid
@@ -71,6 +72,19 @@ A new phone, email or Google account gets a short-lived sign-up ticket and is as
 
 **A security log.** Sign-ins, failed passwords, lock-outs, new devices and password changes are recorded and shown to the person in Settings.
 
+## What the AI does, and what it is not allowed to do
+AI is optional. With it switched off, everything still works, including the first item below.
+
+| Feature | How it works | The guard rail |
+|---|---|---|
+| **Memory** | When a payee was recorded before, always under the same account, that account is suggested straight away. Payees are recognised by the words in the narration, ignoring reference numbers and UPI/NEFT/IMPS noise. | No model is involved, so it is instant, free and works with AI off. It reads the ledger directly and only ever sees one business's own decisions. If the payee went to different accounts before, it does not decide alone. |
+| **Account suggestion** | For a new payee, a model picks an account. It is shown the most similar earlier decisions as hints, and may offer a tidier description. | The model must answer in strict JSON and choose from the accounts it was given, or the answer is thrown away. Bank text and past decisions are fenced as untrusted data. |
+| **New account** | If nothing fits (a new business has no "Office Rent"), the model may propose one. | Only a plain category name of the right kind is accepted. The server picks the account code. Nothing is created until a person clicks. |
+| **Suggest for all** | One click asks about every open line. | Two lines at a time, 40 seconds in total: slow lines say "ask again" instead of keeping you waiting. A busy model is retried, then a fallback model is asked. |
+| **30-day briefing** | The facts (money in and out, biggest cost, largest payment, what is unexplained) are computed by fixed rules and shown as plain sentences. On request a model rewords them into observations. | Every number in the model's answer must be a number it was given. A sentence containing any other number is dropped; if too little survives, the plain facts are shown instead. The model chooses words, never figures. |
+
+In every case the AI only suggests. A person presses Record, and only then is anything written to the ledger. AI calls are limited per business so a stuck page cannot run up a bill.
+
 ## Made for India
 - **Rupees**: shown as `₹1,23,456.78`, stored as whole paise.
 - **Indian bank statements**: the parser finds the table under the account details banks print on top, reads `Narration` / `Particulars`, separate `Withdrawal Amt.` and `Deposit Amt.` columns or a `Dr/Cr` marker, dates like `24/11/2026`, `24-Nov-26` and `24 Nov 2026`, and amounts like `1,23,456.78`, and stops at the summary block. `03/04/2026` is 3 April for an Indian business and 4 March for a US one. A row it cannot fully read is reported with its row number, never silently dropped. See `scripts/sample-bank-statement-india.csv`.
@@ -85,7 +99,7 @@ A new phone, email or Google account gets a short-lived sign-up ticket and is as
 - **The events table is the queue.** A worker claims events with `FOR UPDATE SKIP LOCKED`, takes a time-limited lease, retries failures and marks an event `DEAD` after 5 attempts.
 - **The matcher never guesses.** It is a pure function with two passes: (1) the bank reference appears in the ledger description *and* the amount is equal, then (2) the same amount within 3 days, accepted only if the pairing is unique both ways. Ambiguous cases are left for a person.
 - **Exceptions explain themselves in plain English** using fixed rules, so the app is fully useful with no AI at all.
-- **AI only suggests, it never writes to the ledger.** The bank description is treated as untrusted input and fenced inside a data block; the model must answer in strict JSON and pick an account from the list it was given, or its answer is thrown away.
+- **AI only suggests, it never writes to the ledger.** See "What the AI does" above for the rule each feature is held to.
 - **One key per job.** The application secret is never used directly for more than signing access tokens. Separate keys are derived from it for hashing codes and for sealing cookies (AES-256-GCM, with the purpose bound in, so a cookie sealed for one job is useless for another).
 
 ## Tech stack
@@ -132,7 +146,7 @@ With no provider configured, codes are written to the server log instead of bein
 | SMS elsewhere | `SMS_PROVIDER=twilio`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` |
 | Email | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `MAIL_FROM` |
 | Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. In Google Cloud Console create an OAuth client of type "Web application" and add `<APP_BASE_URL>/api/auth/google/callback` as an authorised redirect URI |
-| AI suggestions | `AI_ENABLED=true`, `AI_API_KEY` (a Google AI Studio key works with the defaults) |
+| AI features | `AI_ENABLED=true`, `AI_API_KEY` (a Google AI Studio key works with the defaults). Optional: `AI_MODEL`, and `AI_FALLBACK_MODEL` for when the first model is busy |
 | Stripe worker | `TRUEUP_EVENTS_WORKER_ENABLED=true` |
 
 In production, serve the site over HTTPS and set `APP_BASE_URL` to the `https://` address: cookies then become `Secure` automatically.
@@ -161,7 +175,9 @@ In production, serve the site over HTTPS and set `APP_BASE_URL` to the `https://
 | POST | `/api/reconciliation/run` | Match unmatched bank lines to ledger lines |
 | GET | `/api/reconciliation/matches` | All matches with their rule and confidence |
 | GET | `/api/reconciliation/exceptions` | Unmatched lines with reasons |
-| GET | `/api/reconciliation/exceptions/bank/{id}/suggestion` | AI account suggestion |
+| GET | `/api/reconciliation/exceptions/bank/{id}/suggestion` | Account suggestion, from history or AI |
+| POST | `/api/reconciliation/exceptions/suggestions` | Suggestions for up to 25 open lines at once |
+| GET | `/api/insights/briefing?ai=` | The 30-day briefing: plain facts, or reworded by AI |
 | POST | `/api/reconciliation/exceptions/bank/{id}/record` | Post the entry and match it (a person's decision) |
 | GET | `/api/reconciliation/clearing` | What is still waiting in Clearing |
 | POST | `/api/reconciliation/clearing/fees` | Record processor fees out of Clearing |
@@ -170,7 +186,7 @@ In production, serve the site over HTTPS and set `APP_BASE_URL` to the `https://
 Errors use the standard Problem Details JSON format (`application/problem+json`). Too many attempts answer `429` with a `Retry-After` header.
 
 ## Testing
-280+ automated tests: unit tests for the rules, plus integration tests that start the real app against a real PostgreSQL in Docker (Testcontainers). They cover tenant isolation on every endpoint, concurrent duplicate webhooks, ledger rules enforced by the database, AI failure and prompt-injection cases, and the sign-in flows over real HTTP: codes that expire, run out of guesses and work once, refresh-token rotation and reuse detection, sign-out taking effect immediately, lock-out, the early-registration takeover, the Google round trip (state, nonce and PKCE, against a stand-in for Google), cross-site requests being refused, and Indian bank statement formats.
+300+ automated tests: unit tests for the rules, plus integration tests that start the real app against a real PostgreSQL in Docker (Testcontainers). They cover tenant isolation on every endpoint, concurrent duplicate webhooks, ledger rules enforced by the database, AI failure, prompt-injection and invented-number cases, suggestions learning from recorded decisions without crossing between businesses, and the sign-in flows over real HTTP: codes that expire, run out of guesses and work once, refresh-token rotation and reuse detection, sign-out taking effect immediately, lock-out, the early-registration takeover, the Google round trip (state, nonce and PKCE, against a stand-in for Google), cross-site requests being refused, and Indian bank statement formats.
 
 ```bash
 cd backend && ./mvnw verify          # needs Docker running
@@ -178,6 +194,7 @@ cd frontend && npm run lint && npm run build
 ```
 
 ## Known limitations
+- **AI depends on the provider's mood.** It has been run against a live Gemini model, which was slow and intermittently refusing requests at the time; the retries, fallback model and time limit exist because of that. Memory covers repeat payees without it.
 - **Not exercised against live providers.** The MSG91, Twilio, SMTP and Google code paths are written to those services' documented APIs and the Google flow is tested against a stand-in, but none has been run against the real service with real credentials yet. Do that before relying on them.
 - **Rate limits are kept in memory**, which is right for one server. The limits that matter most (codes per hour, attempts per code, account lock-out) are in the database and hold across servers; the per-address limits would need Redis.
 - No CAPTCHA, no passkeys, and no second factor on top of a password yet.
@@ -188,7 +205,7 @@ cd frontend && npm run lint && npm run build
 - The interface is in English only.
 
 ## Roadmap
-Teammates and roles, a Stripe and Razorpay connection screen, passkeys, Hindi, cloud deployment, and using pgvector so the AI can learn from your past confirmations.
+Teammates and roles, a Stripe and Razorpay connection screen, passkeys, Hindi, cloud deployment, and pgvector so that memory can recognise payees by meaning as well as by matching words.
 
 ## Author
 Karan Sahni, [github.com/Karansahni18](https://github.com/Karansahni18)

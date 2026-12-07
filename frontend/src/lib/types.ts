@@ -102,6 +102,19 @@ export type Suggestion = {
   confidence: string | null
   reason: string | null
   message: string | null
+  /** HISTORY: from this business's own earlier decisions. AI: proposed by a model. */
+  source?: 'HISTORY' | 'AI'
+  /** Set instead of accountCode when no existing account fits. */
+  newAccount?: { code: string; name: string; type: string }
+  description?: string
+}
+
+export type Briefing = {
+  source: 'RULES' | 'AI'
+  period: string | null
+  bullets: string[]
+  note: string | null
+  aiAvailable: boolean
 }
 
 export type SessionView = {

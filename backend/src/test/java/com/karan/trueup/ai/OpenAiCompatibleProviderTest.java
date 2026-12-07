@@ -124,4 +124,62 @@ class OpenAiCompatibleProviderTest {
         assertThatThrownBy(() -> provider("", Duration.ofSeconds(1)).complete("s", "u"))
                 .isInstanceOf(AiException.class);
     }
+
+    @Test
+    void aBusyAnswer_isTriedAgain_andTheLaterAnswerIsUsed() {
+        java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
+        server.createContext("/", exchange -> {
+            exchange.getRequestBody().readAllBytes();
+            boolean busy = calls.incrementAndGet() == 1;
+            byte[] bytes = (busy ? "{}" : "{\"choices\":[{\"message\":{\"content\":\"second time lucky\"}}]}")
+                    .getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(busy ? 503 : 200, bytes.length);
+            try (var out = exchange.getResponseBody()) {
+                out.write(bytes);
+            }
+        });
+
+        String answer = provider(null, Duration.ofSeconds(5)).complete("system", "user");
+
+        org.assertj.core.api.Assertions.assertThat(answer).isEqualTo("second time lucky");
+        org.assertj.core.api.Assertions.assertThat(calls.get()).isEqualTo(2);
+    }
+
+    @Test
+    void aRefusalThatIsNotAboutBeingBusy_isNotTriedAgain() {
+        java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
+        server.createContext("/", exchange -> {
+            exchange.getRequestBody().readAllBytes();
+            calls.incrementAndGet();
+            exchange.sendResponseHeaders(401, -1);
+            exchange.close();
+        });
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                () -> provider(null, Duration.ofSeconds(5)).complete("system", "user"))
+                .isInstanceOf(AiException.class).hasMessageContaining("401");
+        org.assertj.core.api.Assertions.assertThat(calls.get()).isEqualTo(1);
+    }
+
+    @Test
+    void whenTheMainModelStaysBusy_theStandInModelIsAskedOnce() {
+        java.util.List<String> modelsAsked = new java.util.concurrent.CopyOnWriteArrayList<>();
+        server.createContext("/", exchange -> {
+            String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            boolean standIn = body.contains("\"model\":\"stand-in\"");
+            modelsAsked.add(standIn ? "stand-in" : "main");
+            byte[] bytes = (standIn ? "{\"choices\":[{\"message\":{\"content\":\"from the stand-in\"}}]}" : "{}")
+                    .getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(standIn ? 200 : 503, bytes.length);
+            try (var out = exchange.getResponseBody()) {
+                out.write(bytes);
+            }
+        });
+        OpenAiCompatibleProvider provider = new OpenAiCompatibleProvider(
+                "http://127.0.0.1:" + server.getAddress().getPort() + "/", "test-key", "test-model", "stand-in",
+                "low", Duration.ofSeconds(5), JsonMapper.builder().build());
+
+        org.assertj.core.api.Assertions.assertThat(provider.complete("system", "user")).isEqualTo("from the stand-in");
+        org.assertj.core.api.Assertions.assertThat(modelsAsked).containsExactly("main", "main", "main", "stand-in");
+    }
 }

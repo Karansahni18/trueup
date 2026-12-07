@@ -304,6 +304,32 @@
 .suggestion strong { margin-right: 8px; }
 .suggestion p { margin: 4px 0; font-size: 14px; }
 
+.suggestion.from-history { background: var(--accent-soft); }
+.suggestion.from-history > .icon { color: var(--accent); }
+.suggestion .chip { margin-right: 6px; }
+.suggestion .btn { margin: 6px 0; }
+.suggestion small { display: block; }
+
+.briefing .card-head h2 .icon { color: var(--brand); }
+.briefing-list { display: grid; gap: 10px; }
+.briefing-list li {
+  position: relative;
+  padding-left: 20px;
+  line-height: 1.5;
+  animation: rise 0.4s var(--ease) both;
+}
+.briefing-list li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 0.62em;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--brand);
+}
+.briefing-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+
 .clearing-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .clearing-stats div { padding: 12px 14px; border-radius: 12px; background: var(--bg-sunken); }
 .clearing-stats span { display: block; font-size: 13px; color: var(--text-2); }

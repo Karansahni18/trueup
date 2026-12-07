@@ -1,12 +1,13 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { api, errorMessage } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { formatDay, formatDayShort, greeting } from '../lib/format'
 import { useCountUp } from '../lib/hooks'
 import { formatMoney, formatMoneyCompact } from '../lib/money'
 import { Link } from '../lib/router'
-import type { BankTransaction } from '../lib/types'
+import type { BankTransaction, Briefing } from '../lib/types'
 import { Icon } from '../ui/Icon'
-import { Notice, Skeleton } from '../ui/controls'
+import { Button, Notice, Skeleton } from '../ui/controls'
 import { useData } from './data'
 
 function Donut({ percent }: { percent: number }) {
@@ -70,6 +71,73 @@ function CashFlowChart({ days, currency }: { days: DayFlow[]; currency: string }
         ))}
       </div>
     </div>
+  )
+}
+
+/** A few sentences on the last 30 days. The facts come first; an AI may reword them on request. */
+function BriefingCard({ version }: { version: number }) {
+  const [briefing, setBriefing] = useState<Briefing | null>(null)
+  const [wording, setWording] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    const timer = window.setTimeout(() => {
+      api<Briefing>('/api/insights/briefing')
+        .then((result) => !cancelled && setBriefing(result))
+        .catch((err) => !cancelled && setError(errorMessage(err)))
+    }, 0)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [version])
+
+  async function askAi() {
+    setWording(true)
+    setError(null)
+    try {
+      setBriefing(await api<Briefing>('/api/insights/briefing?ai=true'))
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setWording(false)
+    }
+  }
+
+  return (
+    <section className="card briefing">
+      <div className="card-head">
+        <h2>
+          <Icon name={briefing?.source === 'AI' ? 'spark' : 'file'} /> Your last 30 days
+          {briefing?.source === 'AI' && <span className="chip">Worded by AI</span>}
+        </h2>
+        {briefing?.period && <span className="muted small">{briefing.period}</span>}
+      </div>
+      {error && <Notice kind="error">{error}</Notice>}
+      {!briefing ? <Skeleton lines={3} /> : (
+        <>
+          <ul className="briefing-list" key={briefing.source}>
+            {briefing.bullets.map((bullet, index) => (
+              <li key={index} style={{ animationDelay: `${index * 70}ms` }}>{bullet}</li>
+            ))}
+          </ul>
+          {briefing.note && <p className="muted small">{briefing.note}</p>}
+          <div className="briefing-foot">
+            {briefing.source === 'AI' ? (
+              <small>Every figure above was checked against your books. A sentence with any other number is removed.</small>
+            ) : (
+              <small>These sentences are worked out from your books by fixed rules.</small>
+            )}
+            {briefing.aiAvailable && briefing.period && (
+              <Button size="sm" icon="spark" onClick={askAi} busy={wording}>
+                {briefing.source === 'AI' ? 'Reword again' : 'Have AI reword this'}
+              </Button>
+            )}
+          </div>
+        </>
+      )}
+    </section>
   )
 }
 
@@ -155,6 +223,8 @@ export default function Overview() {
           <p>held by the payment processor</p>
         </article>
       </section>
+
+      <BriefingCard version={bankLines.length + matches.length} />
 
       <div className="grid-2">
         <section className="card">

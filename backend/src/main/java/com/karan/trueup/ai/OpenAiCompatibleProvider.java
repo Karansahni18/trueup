@@ -36,9 +36,15 @@ public class OpenAiCompatibleProvider implements AiProvider {
     public record ResponseMessage(String content) {
     }
 
+    /** Statuses that mean "not now", and how long to wait before each further try. */
+    private static final java.util.Set<Integer> BUSY_STATUSES = java.util.Set.of(429, 500, 502, 503, 504);
+    private static final long[] RETRY_PAUSES_MS = {600, 1800};
+
     private final String chatUrl;
     private final String apiKey;
     private final String model;
+    /** Asked once when the main model is still busy after the retries. Empty means there is none. */
+    private final String fallbackModel;
     private final String reasoningEffort;
     private final Duration timeout;
     private final JsonMapper jsonMapper;
@@ -46,6 +52,12 @@ public class OpenAiCompatibleProvider implements AiProvider {
 
     public OpenAiCompatibleProvider(String baseUrl, String apiKey, String model, String reasoningEffort,
                                     Duration timeout, JsonMapper jsonMapper) {
+        this(baseUrl, apiKey, model, "", reasoningEffort, timeout, jsonMapper);
+    }
+
+    public OpenAiCompatibleProvider(String baseUrl, String apiKey, String model, String fallbackModel,
+                                    String reasoningEffort, Duration timeout, JsonMapper jsonMapper) {
+        this.fallbackModel = fallbackModel == null ? "" : fallbackModel.trim();
         this.chatUrl = baseUrl.endsWith("/") ? baseUrl + "chat/completions" : baseUrl + "/chat/completions";
         this.apiKey = apiKey;
         this.model = model;
@@ -53,6 +65,40 @@ public class OpenAiCompatibleProvider implements AiProvider {
         this.timeout = timeout;
         this.jsonMapper = jsonMapper;
         this.client = HttpClient.newBuilder().connectTimeout(timeout).build();
+    }
+
+    /**
+     * Asks the main model, trying again after a short pause while it says it is busy.
+     * Returns null if it did not answer in time, so the caller can turn to the stand-in.
+     */
+    private HttpResponse<String> askPatiently(String effort, String systemPrompt, String userPrompt)
+            throws IOException, InterruptedException {
+        try {
+            HttpResponse<String> response = ask(model, effort, systemPrompt, userPrompt);
+            for (long pause : RETRY_PAUSES_MS) {
+                if (!BUSY_STATUSES.contains(response.statusCode())) {
+                    break;
+                }
+                Thread.sleep(pause);
+                response = ask(model, effort, systemPrompt, userPrompt);
+            }
+            return response;
+        } catch (java.net.http.HttpTimeoutException ex) {
+            return null;
+        }
+    }
+
+    private HttpResponse<String> ask(String modelName, String effort, String systemPrompt, String userPrompt)
+            throws IOException, InterruptedException {
+        String body = jsonMapper.writeValueAsString(new ChatRequest(modelName,
+                List.of(new ChatMessage("system", systemPrompt), new ChatMessage("user", userPrompt)), effort));
+        HttpRequest request = HttpRequest.newBuilder(URI.create(chatUrl))
+                .timeout(timeout)
+                .header("Content-Type", "application/json")
+                .header("Authorization", "Bearer " + apiKey)
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        return client.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
     @Override
@@ -64,17 +110,15 @@ public class OpenAiCompatibleProvider implements AiProvider {
     public String complete(String systemPrompt, String userPrompt) {
         try {
             String effort = (reasoningEffort == null || reasoningEffort.isBlank()) ? null : reasoningEffort;
-            String body = jsonMapper.writeValueAsString(new ChatRequest(model,
-                    List.of(new ChatMessage("system", systemPrompt), new ChatMessage("user", userPrompt)), effort));
-
-            HttpRequest request = HttpRequest.newBuilder(URI.create(chatUrl))
-                    .timeout(timeout)
-                    .header("Content-Type", "application/json")
-                    .header("Authorization", "Bearer " + apiKey)
-                    .POST(HttpRequest.BodyPublishers.ofString(body))
-                    .build();
-
-            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = askPatiently(effort, systemPrompt, userPrompt);
+            // Still busy, or no answer in time: a popular model can be overloaded for minutes.
+            // Ask the stand-in once.
+            if ((response == null || BUSY_STATUSES.contains(response.statusCode())) && !fallbackModel.isEmpty()) {
+                response = ask(fallbackModel, null, systemPrompt, userPrompt);
+            }
+            if (response == null) {
+                throw new AiException("The AI service did not answer in time");
+            }
             if (response.statusCode() / 100 != 2) {
                 // Only the status: the body could echo what we sent.
                 throw new AiException("The AI service answered with status " + response.statusCode());

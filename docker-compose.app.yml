@@ -13,6 +13,7 @@ services:
       AI_ENABLED: ${AI_ENABLED:-false}
       AI_API_KEY: ${AI_API_KEY:-}
       AI_MODEL: ${AI_MODEL:-gemini-3.1-flash-lite}
+      AI_FALLBACK_MODEL: ${AI_FALLBACK_MODEL:-}
       # The address people open in their browser. Use https://... in production.
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3000}
       DEFAULT_COUNTRY: ${DEFAULT_COUNTRY:-IN}
