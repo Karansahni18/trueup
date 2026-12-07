@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { ApiError, api } from './api'
 import { formatMoney } from './money'
+import ExceptionsPanel from './ExceptionsPanel'
+import type { Account } from './ExceptionsPanel'
 
-type Account = { id: string; code: string; name: string; type: string; currency: string }
 type ImportResult = { importId: string; filename: string; currency: string; rowCount: number }
 type RunResult = { matchesCreated: number; unmatchedBankTransactions: number; unmatchedLedgerLines: number }
 type Match = {
@@ -33,9 +34,11 @@ function toMessage(err: unknown): Message {
 
 export default function Dashboard() {
   const [currency, setCurrency] = useState('USD')
+  const [accounts, setAccounts] = useState<Account[]>([])
   const [matches, setMatches] = useState<Match[] | null>(null)
   const [message, setMessage] = useState<Message | null>(null)
   const [busy, setBusy] = useState(false)
+  const [refreshKey, setRefreshKey] = useState(0)
 
   async function loadMatches() {
     try {
@@ -45,18 +48,22 @@ export default function Dashboard() {
     }
   }
 
-  // When the page opens: find the business currency and load the matches.
+  // When the page opens: load the accounts (for currency and dropdowns) and the matches.
   useEffect(() => {
     let cancelled = false
     api<Account[]>('/api/accounts')
-      .then((accounts) => {
-        const bank = accounts.find((account) => account.code === '1000')
-        if (bank && !cancelled) {
+      .then((list) => {
+        if (cancelled) {
+          return
+        }
+        setAccounts(list)
+        const bank = list.find((account) => account.code === '1000')
+        if (bank) {
           setCurrency(bank.currency)
         }
       })
       .catch(() => {
-        // keep the default currency
+        // keep the defaults
       })
     api<Match[]>('/api/reconciliation/matches')
       .then((list) => {
@@ -92,6 +99,7 @@ export default function Dashboard() {
         kind: 'ok',
         text: `Imported ${result.rowCount} bank lines from ${result.filename}. Now run matching.`,
       })
+      setRefreshKey((key) => key + 1)
     } catch (err) {
       setMessage(toMessage(err))
     } finally {
@@ -111,6 +119,7 @@ export default function Dashboard() {
           `Matched ${result.matchesCreated} new. Still unmatched: ` +
           `${result.unmatchedBankTransactions} bank lines and ${result.unmatchedLedgerLines} ledger lines.`,
       })
+      setRefreshKey((key) => key + 1)
       await loadMatches()
     } catch (err) {
       setMessage(toMessage(err))
@@ -146,6 +155,8 @@ export default function Dashboard() {
           )}
         </div>
       )}
+
+      <ExceptionsPanel refreshKey={refreshKey} accounts={accounts} onRecorded={loadMatches} />
 
       <section className="panel">
         <h2>
