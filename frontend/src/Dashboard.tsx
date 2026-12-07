@@ -4,6 +4,7 @@ import { ApiError, api } from './api'
 import { formatMoney } from './money'
 import ExceptionsPanel from './ExceptionsPanel'
 import type { Account } from './ExceptionsPanel'
+import ClearingCard from './ClearingCard'
 
 type ImportResult = { importId: string; filename: string; currency: string; rowCount: number }
 type RunResult = { matchesCreated: number; unmatchedBankTransactions: number; unmatchedLedgerLines: number }
@@ -157,6 +158,7 @@ export default function Dashboard() {
       )}
 
       <ExceptionsPanel refreshKey={refreshKey} accounts={accounts} onRecorded={loadMatches} />
+      <ClearingCard refreshKey={refreshKey} />
 
       <section className="panel">
         <h2>

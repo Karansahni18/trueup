@@ -62,3 +62,9 @@ h3 { font-size: 15px; margin: 18px 0 8px; }
 .exception-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .exception-actions select, .exception-actions input { width: auto; flex: 1 1 200px; }
 select { font: inherit; padding: 8px 10px; border-radius: 6px; border: 1px solid #c3cad3; background: #fff; }
+
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 8px; }
+.stats div { background: #f8f9fb; border-radius: 8px; padding: 10px 12px; }
+.stats span { display: block; color: #66717d; font-size: 13px; }
+.stats strong { font-size: 18px; }
+form.exception-actions { margin-top: 8px; }
