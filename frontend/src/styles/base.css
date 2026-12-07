@@ -1,0 +1,247 @@
+/* Design tokens. Light is "ledger paper", dark is "ink". Teal means agreed, marigold means look here. */
+:root {
+  --font-body: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', 'Inter Variable', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace;
+
+  --bg: #f8f6f1;
+  --bg-sunken: #f1eee7;
+  --surface: #ffffff;
+  --surface-2: #fbfaf7;
+  --border: #e6e1d6;
+  --border-strong: #cfc8b9;
+  --text: #171a21;
+  --text-2: #4f5665;
+  --text-3: #6b7280;
+
+  --brand: #0f766e;
+  --brand-strong: #0b5f59;
+  --brand-soft: #e3f4f1;
+  --on-brand: #ffffff;
+  --accent: #b45309;
+  --accent-soft: #fdf1dc;
+
+  --good: #0f7a4f;
+  --good-soft: #e3f5ec;
+  --warn: #a15c07;
+  --warn-soft: #fdf0d5;
+  --bad: #b3261e;
+  --bad-soft: #fdeceb;
+  --info: #1d4ed8;
+  --info-soft: #e8efff;
+
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 18px;
+  --shadow-sm: 0 1px 2px rgba(23, 26, 33, 0.06);
+  --shadow: 0 1px 2px rgba(23, 26, 33, 0.05), 0 8px 24px -12px rgba(23, 26, 33, 0.18);
+  --shadow-lg: 0 24px 60px -24px rgba(23, 26, 33, 0.35);
+  --ring: 0 0 0 3px color-mix(in srgb, var(--brand) 28%, transparent);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --bg: #0b0f14;
+  --bg-sunken: #080b0f;
+  --surface: #121821;
+  --surface-2: #161d28;
+  --border: #232c39;
+  --border-strong: #344153;
+  --text: #e8edf4;
+  --text-2: #a9b4c4;
+  --text-3: #8592a5;
+
+  --brand: #2dd4bf;
+  --brand-strong: #5eead4;
+  --brand-soft: #0f2b2a;
+  --on-brand: #04201d;
+  --accent: #fbbf24;
+  --accent-soft: #2e2410;
+
+  --good: #4ade80;
+  --good-soft: #10291c;
+  --warn: #fbbf24;
+  --warn-soft: #2e2410;
+  --bad: #f87171;
+  --bad-soft: #321616;
+  --info: #93b4ff;
+  --info-soft: #141f3a;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px -16px rgba(0, 0, 0, 0.7);
+  --shadow-lg: 0 30px 70px -30px rgba(0, 0, 0, 0.9);
+
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: 'cv11', 'ss01';
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  margin: 0;
+  text-wrap: balance;
+}
+
+h1 { font-size: 28px; font-weight: 650; }
+h2 { font-size: 17px; font-weight: 620; }
+h3 { font-size: 15px; font-weight: 620; }
+
+p { margin: 0; }
+ul, ol { margin: 0; padding: 0; list-style: none; }
+a { color: inherit; text-decoration: none; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+strong, b { font-weight: 620; }
+small { font-size: 13px; color: var(--text-3); }
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+  border-radius: var(--radius-sm);
+}
+
+::selection { background: color-mix(in srgb, var(--brand) 30%, transparent); }
+
+code, kbd {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+code {
+  background: var(--bg-sunken);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 1px 6px;
+  letter-spacing: 0.08em;
+  font-weight: 600;
+}
+
+kbd {
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  padding: 1px 6px;
+  color: var(--text-3);
+  background: var(--surface);
+  font-size: 11px;
+}
+
+.icon { flex: none; vertical-align: -0.18em; }
+.muted { color: var(--text-2); }
+.small { font-size: 13px; }
+.spacer { flex: 1; }
+.nowrap { white-space: nowrap; }
+.pad { padding: 8px 0 4px; }
+.ok-text { color: var(--good); display: inline-flex; align-items: center; gap: 4px; }
+
+.link {
+  color: var(--brand);
+  font-weight: 560;
+  background: none;
+  border: 0;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
+  transition: text-decoration-color 0.15s;
+}
+.link:hover:not(:disabled) { text-decoration-color: currentColor; }
+.link:disabled { color: var(--text-3); }
+
+.money {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.money.neg { color: var(--bad); }
+.money.pos { color: var(--good); }
+.money.big { font-size: 17px; font-family: var(--font-display); }
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 19px;
+  letter-spacing: -0.03em;
+}
+
+.stack { display: flex; flex-direction: column; gap: 18px; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+.grid-wide-left { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+
+.spinner {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-top-color: currentColor;
+  animation: spin 0.7s linear infinite;
+  flex: none;
+}
+
+.splash {
+  min-height: 100vh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+  color: var(--text-2);
+}
+
+.rise { animation: rise 0.45s var(--ease) both; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pop { 0% { transform: scale(0.6); opacity: 0; } 70% { transform: scale(1.12); } 100% { transform: scale(1); opacity: 1; } }
+@keyframes shimmer { to { background-position: -200% 0; } }
+@keyframes shake { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+
+@media (max-width: 900px) {
+  .grid-2, .grid-wide-left { grid-template-columns: minmax(0, 1fr); }
+  .hide-small { display: none !important; }
+}
+
+/* People who ask for less motion get none of the decorative movement. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

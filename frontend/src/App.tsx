@@ -1,53 +1,91 @@
-import { useEffect, useState } from 'react'
-import { api, getToken, setToken } from './api'
-import LoginPage from './LoginPage'
-import Dashboard from './Dashboard'
+import { useEffect } from 'react'
+import type { ReactNode } from 'react'
+import { AppShell } from './app/AppShell'
+import Overview from './app/Overview'
+import Reconcile from './app/Reconcile'
+import Settings from './app/Settings'
+import { Accounts, BankLines, Matches } from './app/Tables'
+import { DataProvider } from './app/data'
+import { AuthProvider, useAuth } from './lib/auth'
+import { Link, navigate, usePath } from './lib/router'
+import { ToastProvider } from './lib/toast'
+import Landing from './pages/Landing'
+import SignIn from './pages/SignIn'
+import Welcome from './pages/Welcome'
+import { Logo } from './ui/Icon'
 
-type Me = { userId: string; tenantId: string; role: string }
+function Splash() {
+  return (
+    <div className="splash" role="status" aria-label="Loading">
+      <Logo size={44} />
+      <span className="spinner" />
+    </div>
+  )
+}
+
+/** Sends the browser somewhere else once rendering is done (navigating during render is not allowed). */
+function Redirect({ to }: { to: string }) {
+  useEffect(() => {
+    navigate(to, { replace: true })
+  }, [to])
+  return <Splash />
+}
+
+function NotFound() {
+  return (
+    <div className="splash">
+      <Logo size={44} />
+      <h1>That page doesn't exist</h1>
+      <Link to="/" className="btn btn-primary btn-md"><span>Back to the start</span></Link>
+    </div>
+  )
+}
+
+const APP_PAGES: Record<string, () => ReactNode> = {
+  '/app': () => <Overview />,
+  '/app/reconcile': () => <Reconcile />,
+  '/app/matches': () => <Matches />,
+  '/app/bank': () => <BankLines />,
+  '/app/accounts': () => <Accounts />,
+  '/app/settings': () => <Settings />,
+}
+
+function Routes() {
+  const { status } = useAuth()
+  const path = usePath().replace(/\/+$/, '') || '/'
+
+  if (path === '/') {
+    return <Landing />
+  }
+  if (status === 'loading') {
+    return <Splash />
+  }
+  if (path === '/sign-in' || path === '/sign-up') {
+    return status === 'signedIn' ? <Redirect to="/app" /> : <SignIn mode={path === '/sign-up' ? 'sign-up' : 'sign-in'} />
+  }
+  if (path === '/welcome') {
+    return status === 'signedIn' ? <Redirect to="/app" /> : <Welcome />
+  }
+  if (path === '/app' || path.startsWith('/app/')) {
+    if (status !== 'signedIn') {
+      return <Redirect to="/sign-in" />
+    }
+    const page = APP_PAGES[path]
+    return (
+      <DataProvider>
+        <AppShell>{page ? page() : <NotFound />}</AppShell>
+      </DataProvider>
+    )
+  }
+  return <NotFound />
+}
 
 export default function App() {
-  const [me, setMe] = useState<Me | null>(null)
-  const [checking, setChecking] = useState(getToken() !== null)
-
-  // On page load: if a token is already saved, ask the backend who we are.
-  useEffect(() => {
-    if (getToken() === null) {
-      return
-    }
-    api<Me>('/api/me')
-      .then(setMe)
-      .catch(() => setToken(null))
-      .finally(() => setChecking(false))
-  }, [])
-
-  async function handleLoggedIn() {
-    setMe(await api<Me>('/api/me'))
-  }
-
-  function logOut() {
-    setToken(null)
-    setMe(null)
-  }
-
-  if (checking) {
-    return <p className="center">Loading...</p>
-  }
-  if (!me) {
-    return <LoginPage onLoggedIn={handleLoggedIn} />
-  }
   return (
-    <div>
-      <header className="topbar">
-        <strong>TrueUp</strong>
-        <span className="muted-inline">
-          Signed in as {me.role.toLowerCase()} · business {me.tenantId.slice(0, 8)}
-        </span>
-        <span className="spacer" />
-        <button onClick={logOut}>Log out</button>
-      </header>
-      <main>
-        <Dashboard />
-      </main>
-    </div>
+    <ToastProvider>
+      <AuthProvider>
+        <Routes />
+      </AuthProvider>
+    </ToastProvider>
   )
 }
