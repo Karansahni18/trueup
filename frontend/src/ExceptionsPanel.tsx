@@ -34,6 +34,12 @@ function accountsFor(line: BankLine, accounts: Account[]): Account[] {
   return accounts.filter((account) => allowed.includes(account.type))
 }
 
+const GROUP_LABELS: Record<string, string> = {
+  EXPENSE: 'Expenses',
+  REVENUE: 'Income',
+  EQUITY: 'Owner money (put in or taken out)',
+}
+
 type RowProps = { line: BankLine; currency: string; accounts: Account[]; onRecorded: () => void }
 
 function BankExceptionRow({ line, currency, accounts, onRecorded }: RowProps) {
@@ -109,11 +115,21 @@ function BankExceptionRow({ line, currency, accounts, onRecorded }: RowProps) {
       <div className="exception-actions">
         <select value={accountCode} onChange={(e) => setAccountCode(e.target.value)} disabled={busy !== null}>
           <option value="">Choose an account...</option>
-          {choices.map((account) => (
-            <option key={account.id} value={account.code}>
-              {account.code} {account.name}
-            </option>
-          ))}
+            {['EXPENSE', 'REVENUE', 'EQUITY'].map((type) => {
+            const group = choices.filter((account) => account.type === type)
+            if (group.length === 0) {
+              return null
+            }
+            return (
+              <optgroup key={type} label={GROUP_LABELS[type]}>
+                {group.map((account) => (
+                  <option key={account.id} value={account.code}>
+                    {account.code} {account.name}
+                  </option>
+                ))}
+              </optgroup>
+            )
+          })}
         </select>
         <input
           value={description}
