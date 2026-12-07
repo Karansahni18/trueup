@@ -53,7 +53,7 @@ public class BankStatementService {
                 .orElseThrow(() -> new ConflictException(
                         "This business has no Bank account (code 1000), so the statement currency is unknown."));
 
-        String fileHash = sha256Hex(fileBytes);
+        String fileHash = fingerprint(fileBytes);
         if (importRepository.existsByTenantIdAndFileHash(tenantId, fileHash)) {
             throw new ConflictException(ALREADY_IMPORTED);
         }
@@ -83,6 +83,18 @@ public class BankStatementService {
                 .map(t -> new BankTransactionResponse(t.getId(), t.getPostedDate(), t.getDescription(),
                         t.getReference(), t.getAmountMinor(), t.getCurrency()))
                 .toList();
+    }
+
+        /**
+     * The same statement must get the same fingerprint however it was saved or sent:
+     * with or without the UTF-8 marker, with Windows or Linux line endings, with or without a final new line.
+     */
+    static String fingerprint(byte[] fileBytes) {
+        String normalized = decode(fileBytes)
+                .replace("\r\n", "\n")
+                .replace('\r', '\n')
+                .strip();
+        return sha256Hex(normalized.getBytes(StandardCharsets.UTF_8));
     }
 
     private static String decode(byte[] fileBytes) {

@@ -39,6 +39,9 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   if (response.status === 401) {
     setToken(null) // the token is missing, wrong or expired, so forget it
   }
+  if (response.status === 502 || response.status === 504) {
+    throw new ApiError(response.status, 'The TrueUp server is not reachable. Is the backend running?')
+  }
   if (!response.ok) {
     let message = `Request failed (${response.status})`
     let problems: string[] = []
