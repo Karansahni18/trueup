@@ -123,7 +123,7 @@ Set `APP_BASE_URL=http://localhost:3000` in `.env`, then:
 docker compose -f docker-compose.yml -f docker-compose.app.yml up --build -d
 ```
 
-Open **http://localhost:3000**. The first build downloads Java and Node and takes a few minutes. Flyway creates and upgrades the schema on start-up.
+Open **http://localhost:3000**. The first build downloads Java and Node and takes a few minutes. Flyway creates and upgrades the schema on start-up. The API itself is also reachable at `http://localhost:8081` (for example `/actuator/health`); port 8080 is left free for running the backend from source.
 
 ### For development
 Keep `APP_BASE_URL=http://localhost:5173` in `.env`, then:
